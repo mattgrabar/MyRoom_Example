@@ -1,0 +1,10 @@
+{
+  "name": "Голубая детская · 3D-тур",
+  "short_name": "Моя комната",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e6e5df",
+  "theme_color": "#205248"
+}

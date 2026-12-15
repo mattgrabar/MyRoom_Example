@@ -1,0 +1,31 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover"><link rel="manifest" href="./tour.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><title>Голубая детская · 3D-тур</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#e6e5df;font:15px system-ui;color:#203931}canvas{width:100vw;height:100dvh;display:block;touch-action:none;cursor:crosshair}aside,footer{position:fixed;left:2vw;top:2vh;max-width:96vw;padding:12px;background:#fffcf6ef;border-radius:14px;box-shadow:0 6px 26px #16261622}footer{top:auto;bottom:2vh;pointer-events:none}select,button{padding:9px;border:0;border-radius:8px;font:inherit;background:#205248;color:white;margin:3px;cursor:pointer}label{padding:6px}input{accent-color:#205248} @media(max-width:600px){footer{font-size:12px}aside{font-size:13px}}
+aside{top:50%;left:50%;transform:translate(-50%,-50%);width:340px;padding:22px;box-shadow:0 12px 60px #102f3140,0 0 0 100vmax #102f3138}
+aside:not([hidden]){display:grid;gap:12px}aside b{font-size:21px}aside small{line-height:1.55}#home{background:#e2ede6;color:#18453a}#touchMenu{position:fixed;right:10px;top:10px}
+#aim{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);color:white;text-shadow:0 1px 3px #000;pointer-events:none} #entry-marker{position:fixed;width:21px;height:21px;border:2px solid white;border-radius:50%;background:#286358bb;box-shadow:0 0 0 2px #1d5a48;transform:translate(-50%,-50%);pointer-events:none}
+#mobile-controls{position:fixed;inset:0;pointer-events:none}
+#joystick{position:fixed;left:calc(16px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));width:clamp(94px,26vmin,120px);aspect-ratio:1;border:2px solid #ffffffac;border-radius:50%;background:#102e3685;box-shadow:0 4px 16px #091a2550,inset 0 0 0 7px #ffffff12;display:grid;place-items:center;touch-action:none;pointer-events:auto;user-select:none;z-index:1}
+#joystick-thumb{width:37%;aspect-ratio:1;border-radius:50%;background:#edf5eeec;box-shadow:0 2px 6px #091a2550;pointer-events:none}
+body.touch-controls footer{bottom:calc(156px + env(safe-area-inset-bottom));left:calc(16px + env(safe-area-inset-left))}
+#mobile-actions{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(48px + env(safe-area-inset-bottom));display:grid;justify-items:end;gap:4px}
+#mobile-actions button{pointer-events:auto;touch-action:manipulation;min-height:44px}
+#touchMenu{right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top))}
+footer{bottom:calc(2vh + env(safe-area-inset-bottom))}
+
+#orientation-hint{display:none;position:fixed;top:calc(58px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);margin:0;padding:8px 13px;border-radius:12px;background:#fffcf6ef;color:#203931;text-align:center;pointer-events:none}
+@media (orientation:portrait) and (any-pointer:coarse){#orientation-hint{display:block}}
+
+#joystick[hidden]{display:none}
+@media (orientation:portrait){body.touch-controls #orientation-hint{display:block}}
+dialog{box-sizing:border-box;width:min(380px,calc(100vw - 32px));border:0;border-radius:16px;background:#fffcf6;color:#203931;padding:20px;line-height:1.45}
+dialog::backdrop{background:#102f3170}dialog h2{margin:0;font-size:20px}
+
+#look-settings{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px}
+#look-settings input{grid-column:1 / -1;width:100%;margin:0;min-height:32px}
+#look-settings output{min-width:3.6em;text-align:right;font-variant-numeric:tabular-nums}
+aside{max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto}
+</style>
+<canvas tabindex="0" id="v"></canvas><p id="orientation-hint" role="note">Для удобной прогулки поверните телефон горизонтально</p><button id="touchMenu" hidden>Меню</button><aside id="menu" hidden><b>Голубая детская</b><select id="rooms"><option>Вид сверху</option></select><button id="home">Вернуться к виду сверху</button><label><input id="roof" type="checkbox">Потолок</label><small>Мышь — обзор · WASD — движение<br>E — открыть или закрыть дверь<br>Колесо — приближение · Esc — меню</small><div id="look-settings"><label for="look-sensitivity">Чувствительность обзора</label><output id="look-sensitivity-value" for="look-sensitivity">100%</output><input id="look-sensitivity" type="range" min="25" max="250" step="5" value="100"></div><button id="fullscreen">На весь экран</button><button id="resume">Продолжить</button></aside><div id="mobile-controls" hidden><div id="joystick" aria-label="Джойстик движения"><span id="joystick-thumb"></span></div><div id="mobile-actions"><button id="mobile-door" type="button" hidden>Открыть дверь</button><button id="mobile-fullscreen" type="button">На весь экран</button></div></div><span id="entry-marker" hidden aria-hidden="true"></span><span id="aim" hidden aria-hidden="true">+</span><footer id="msg">Открываю модель…</footer>
+
+<dialog id="fullscreen-help"><h2>Как открыть тур на весь экран</h2><p>Этот браузер не разрешает включить полный экран из вкладки.</p><p>На iPhone откройте ссылку в Safari и выберите «Поделиться» → «На экран Домой». Затем запустите тур с добавленного значка.</p><p>На Android откройте меню браузера и выберите «Добавить на главный экран» или «Установить приложение», если доступно.</p><form method="dialog"><button>Понятно</button></form></dialog>
+<script src="./blue.js?v=08-2" defer></script><script src="./viewer.js?v=08-4" defer></script></html>
