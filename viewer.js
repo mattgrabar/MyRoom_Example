@@ -157,7 +157,7 @@ function touches(x,z,body,radius=.15) {
  const [localX,localZ] = rotatePoint(x-body.x,z-body.z,-body.rotation)
  const dx = Math.max(body.min[0]-localX,0,localX-body.max[0])
  const dz = Math.max(body.min[2]-localZ,0,localZ-body.max[2])
- return dx * dx + dz * dz < radius * radius
+ return dx * dx + dz * dz <= radius * radius
 }
 function blocked(x,z) {
  return obstacles.some(body=>touches(x,z,body)) || doors.some(body=>touches(x,z,body))
@@ -202,12 +202,12 @@ function entryYaw(x,z){
 }
 function clearSpawn(position) {
  const [x,y,z]=position
- if(!blocked(x,z))return position
+ if(canWalk(x,z))return position
  for(let radius=.04;radius<=.56;radius+=.04){
   for(let i=0;i<32;i++){
    const angle=i*Math.PI/16
    const xx=x+radius*Math.cos(angle),zz=z+radius*Math.sin(angle)
-   if(!blocked(xx,zz))return [xx,y,zz]
+   if(canWalk(xx,zz))return [xx,y,zz]
   }
  }
  return position
