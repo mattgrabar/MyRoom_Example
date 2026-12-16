@@ -23,7 +23,7 @@ uniform vec3 pos,eye,dir,rightV,upV;uniform vec4 q;uniform vec2 lens;uniform boo
 out vec3 worldPos;out vec3 normal;out vec2 st;
 vec3 rot(vec3 a){return a+2.*cross(q.xyz,cross(q.xyz,a)+q.w*a);}
 void main(){vec3 x=rot(p)+pos-eye;worldPos=x+eye;float z=dot(x,dir);vec2 xy=vec2(dot(x,rightV),dot(x,upV))*lens;gl_Position=planView?vec4(xy,z*.04-1.,1.):vec4(xy,z*1.0006-.060018,z);normal=rot(n);st=uv;}`)
-shader(g.FRAGMENT_SHADER,`precision highp float;in vec3 worldPos;uniform highp sampler3D volume;uniform bool planView;in vec3 normal;in vec2 st;uniform vec4 tint;uniform sampler2D tex;uniform bool textured;out vec4 col;
+shader(g.FRAGMENT_SHADER,`precision highp float;in vec3 worldPos;uniform highp sampler3D volume;uniform bool planView;in vec3 normal;in vec2 st;uniform vec4 tint;uniform sampler2D tex;uniform bool textured;uniform bool blanket;out vec4 col;
 void main(){vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normalize(vec3(-.6,.7,.42))));vec3 c=textured?texture(tex,st).rgb:pow(tint.rgb,vec3(.4545));
  vec3 p=vec3(worldPos.x,-worldPos.z,worldPos.y);
  vec3 d=vec3(n.x,-n.z,n.y);
@@ -38,8 +38,9 @@ void main(){vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normal
  vec3 tone=vec3(.87,.87,.87)+vec3(.31,.38,.48)*daylight+vec3(.35,.29,.21)*bounce;
  vec3 rgb=c*sqrt(l)*shade*tone;
  // Скрываем мелкий узор, когда его период становится меньше двух пикселей.
- vec2 weave=vec2(p.x,p.y+p.z)*524.;
- vec2 weaveWidth=fwidth(weave);
+ vec2 weave=(blanket?st:vec2(p.x,p.y+p.z))*524.;
+ // У произведения синуса и косинуса две диагональные частоты.
+ vec2 weaveWidth=blanket?fwidth(vec2(weave.x+weave.y,weave.x-weave.y)):fwidth(weave);
  float weaveVisibility=1.-smoothstep(1.2,3.14,max(weaveWidth.x,weaveWidth.y));
  float grain=p.y*1348.+1.9*sin(p.y*151.+p.z);
  float grainVisibility=1.-smoothstep(1.2,3.14,fwidth(grain));
@@ -55,7 +56,7 @@ void main(){vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normal
    float lamp=length(p-vec3(13.895,12.262,1.422));
    rgb+=vec3(1.,.72,.29)*(.13+c)*.27*exp(-5.3*lamp);
    rgb+=vec3(.89,.76,.53)*.39*exp(-4.*length(ceilingRay));
-   if(c.b>c.r*1.35&&p.y<10.36&&p.z<.53)
+   if(blanket||(c.b>c.r*1.35&&p.y<10.36&&p.z<.53))
      rgb*=.96+.057*weaveVisibility*sin(weave.x)*cos(weave.y);
    if(p.x<11.38&&p.y>11.44&&c.r>c.b&&c.r>.65)
      rgb*=.986+.018*grainVisibility*sin(grain);
@@ -69,7 +70,7 @@ void main(){vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normal
  }
  col=vec4(rgb,tint.a);}`)
 g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program));g.useProgram(program)
-const U=Object.fromEntries(['pos','eye','dir','rightV','upV','q','lens','planView','tint','textured'].map(k=>[k,g.getUniformLocation(program,k)]))
+const U=Object.fromEntries(['pos','eye','dir','rightV','upV','q','lens','planView','tint','textured','blanket'].map(k=>[k,g.getUniformLocation(program,k)]))
 const textures=new Array(j.textures.length)
 const solidTexture=g.createTexture()
 g.bindTexture(g.TEXTURE_2D,solidTexture)
@@ -284,6 +285,7 @@ function draw(){
  if(!roof.checked&&(n.extras?.ceiling||n.extras?.overhead))continue
  if(glass&&!transparent){transparent=true;g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false)}
  const texture=tex||textures[textureIndex]
+ g.uniform1i(U.blanket,n.extras?.blanket?1:0)
  g.uniform4fv(U.q,n.rotation||[0,0,0,1]);g.uniform3fv(U.pos,n.translation||[0,0,0]);g.uniform4fv(U.tint,tint);g.uniform1i(U.textured,texture?1:0);g.bindTexture(g.TEXTURE_2D,texture||solidTexture);g.bindVertexArray(vao);g.drawElements(g.TRIANGLES,a.count,a.componentType,a.byteOffset||0)
  }
  if(g.getError())throw Error('Ошибка WebGL при отрисовке')

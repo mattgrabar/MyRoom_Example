@@ -21,6 +21,7 @@ function blueRoom(){
      const a=base+j*(m+1)+k,b=a-m-1
      if(j*k)i.push(a,a-1,b-1,a,b-1,b)
    }
+   return parts.get(key)
  }
  function box(c,x,y,z,w,h,d,r=0,a=0,pitch=0){
    const s=[w/2,h/2,d/2]
@@ -290,7 +291,8 @@ function blueRoom(){
    }
  }
  box('343e56',2.605,.415,1.111,.902,.116,1.778,.063)
- grid('424b64',64,102,(u,v)=>{
+ const across=64, along=102
+ const blanket=grid('424b64',across,along,(u,v)=>{
    v=1-v
    // Отвесный край идёт снаружи матраса, затем плавно огибает верх.
    const angle=Math.min(1,Math.max(0,(u-.09)/.1))*PI/2
@@ -299,6 +301,20 @@ function blueRoom(){
    const folds=.008*sin(v*28+u*5)+.004*sin(76*v-12*u)+.005*cos(u*34+v*15)
    return [x+.006*sin(48*v)*(1-u),y+folds,.246+1.73*v]
  })
+ // Расстояния по поверхности в метрах сохраняют шаг нитей на сгибе.
+ blanket.blanket=true
+ const stride=across+1
+ function edgeLength(a,b){
+   const p=blanket.p
+   return hypot(p[3*a]-p[3*b],p[3*a+1]-p[3*b+1],p[3*a+2]-p[3*b+2])
+ }
+ for(let row=0;row<=along;row++){
+   for(let col=across;col>=0;col--){
+     const i=row*stride+col
+     blanket.uv[2*i]=row?blanket.uv[2*(i-stride)]+edgeLength(i,i-stride):0
+     blanket.uv[2*i+1]=col<across?blanket.uv[2*(i+1)+1]-edgeLength(i,i+1):0
+   }
+ }
  group('Розовая подушка',2.87,.646,.414,-.69)
  box('cd4872',0,0,0,.293,.311,.107,.051,0,-.24)
  for(let s of sides)for(let k of sides)ball('df6085',s*.122,k*.132,-k*.028,.069,.061,.061)
@@ -499,6 +515,6 @@ function uploadBlue(g,parts){
      g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,blueTexture(color.slice(1)))
      g.generateMipmap(g.TEXTURE_2D)
    }else tint=[...color.match(/../g).map(s=>(parseInt(s,16)/255)**2.2),1]
-   return {vao,a:{count:i.length,componentType:g.UNSIGNED_INT},tex,tint,glass:false,n:{name,extras:{ceiling:name==='Потолок'}}}
+   return {vao,a:{count:i.length,componentType:g.UNSIGNED_INT},tex,tint,glass:false,n:{name,extras:{blanket:part.blanket,ceiling:name==='Потолок'}}}
  })
 }
