@@ -2,6 +2,7 @@
 function blueRoom(){
  const {sin,cos,PI,abs,hypot}=Math,T=2*PI
  const parts=new Map(),blocks=[]
+ let furniture=null
  let zone='',origin=[0,0,0],turn=0
  function group(label,x=0,y=0,z=0,a=0){zone=label;origin=[x,y,z];turn=a}
  const rotate=([x,y,z],a)=>[x*cos(a)+z*sin(a),y,z*cos(a)-x*sin(a)]
@@ -9,11 +10,11 @@ function blueRoom(){
  const point=p=>add(origin,rotate(p,turn))
  function block(x,z,w,d){
    const [u,,v]=point([x,0,z]),a=abs(cos(turn)),b=abs(sin(turn))
-   blocks.push([14.23-v,u-12.5,(a*d+b*w)/2,(a*w+b*d)/2])
+   blocks.push({id:furniture,x:3.47-v,z:u,w:(a*d+b*w)/2,d:(a*w+b*d)/2})
  }
  function grid(c,m,n,fn){
    const key=zone+c
-   if(!parts.has(key))parts.set(key,{name:zone,color:c,p:[],i:[],uv:[]})
+   if(!parts.has(key))parts.set(key,{name:zone,furniture,color:c,p:[],i:[],uv:[]})
    const {p,i,uv}=parts.get(key),base=p.length/3
    for(let j=0;j<=n;j++)for(let k=0;k<=m;k++){
      const [x,y,z]=point(fn(k/m,j/n))
@@ -89,6 +90,7 @@ function blueRoom(){
  group('Стена за столом')
  box('939598',1.59,1.63,.002,3.18,3.09,.004)
  socket(1.65,1.02,3);socket(1.66,.25,3);socket(.315,1.04)
+ furniture="desk"
  group('Письменный стол')
  block(1.09,.327,2.14,.65)
  // Одна столешница с закруглением спереди справа.
@@ -236,6 +238,7 @@ function blueRoom(){
    wire(F,.003,...arc(28,t=>[.052*cos(t),.032,.116*sin(t)]))
    ball(B,0,.044,-.061,.117,.072,.155)
  }
+ furniture="chair"
  group('Кресло',.919,0,1.102,2.85)
  block(0,0,.568,.5)
  cyl(K,0,.264,0,.035,.329);cyl(M,0,.367,0,.021,.162)
@@ -258,6 +261,7 @@ function blueRoom(){
    wire(B,.0013,...arc(6,t=>back(a,t/PI-1)))
    wire(B,.0013,...arc(8,t=>back(t/PI-1,a)))
  }
+ furniture="bed"
  group('Тахта')
  block(2.664,1.119,.98,2.195)
  box(F,2.66,.0635,1.113,.848,.127,1.875,.016)
@@ -322,6 +326,7 @@ function blueRoom(){
    const y=(v-.5)*.162
    return [(u-.5)*.193,y*cos(.24)+.055*sin(.24),.055*cos(.24)-y*sin(.24)]
  })
+ furniture="wardrobe"
  group('Шкаф',3.18,0,3.47,PI)
  block(2.622,.303,1.021,.579);block(1.862,.207,.492,.404)
  for(let x of [1.667,2.042,2.176,3.073])for(let z of [.061,x<2.1?.363:.517])cyl(M,x,.052,z,.026,.097)
@@ -363,9 +368,12 @@ function blueRoom(){
  box('d1a462',1.931,1.192,.326,.298,.026,.159)
  for(let i=0;i<8;i++)for(let j=0;j<4;j++)box((i+j)%2?K:'f3dbb7',1.812+i*.034,1.206,.273+j*.034,.034,.002,.034)
  box(B,1.933,1.223,.329,.122,.032,.069,.007)
+ furniture=null
+ group('Выключатель и розетка',3.18,0,3.47,PI)
  box(W,1.343,.977,.012,.081,.082,.017,.005)
  for(let s of sides)box(F,1.343+s*.015,.977,.024,.028,.056,.008)
  socket(1.343,.232)
+ furniture="wardrobe"
  group('На шкафу',3.18,0,3.47,PI)
  cyl(W,1.733,2.414,.219,.095,.322)
  wire(W,.003,[1.73,2.27,.297],[1.632,2.258,.37],[1.607,2.16,.41],[1.605,2.239,.34])
@@ -380,6 +388,7 @@ function blueRoom(){
  cyl(K,2.66,2.269,.302,.117,.032)
  grid('@world',48,24,(u,v)=>[2.657+.153*sin(T*u)*sin(PI*v),2.437-.153*cos(PI*v),.299+.153*cos(T*u)*sin(PI*v)])
 
+ furniture=null
  group('Окно',0,0,3.47,PI/2)
  // Сплошная отделка над и под проёмом закрывает швы секций стены.
  const plaster='ddd4c6'
@@ -515,6 +524,6 @@ function uploadBlue(g,parts){
      g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,blueTexture(color.slice(1)))
      g.generateMipmap(g.TEXTURE_2D)
    }else tint=[...color.match(/../g).map(s=>(parseInt(s,16)/255)**2.2),1]
-   return {vao,a:{count:i.length,componentType:g.UNSIGNED_INT},tex,tint,glass:false,n:{name,extras:{blanket:part.blanket,ceiling:name==='Потолок'}}}
+   return {vao,a:{count:i.length,componentType:g.UNSIGNED_INT},tex,tint,glass:false,n:{name,furniture:part.furniture,extras:{blanket:part.blanket,ceiling:name==='Потолок'}}}
  })
 }

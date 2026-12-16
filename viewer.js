@@ -10,7 +10,9 @@ async function loadModel(pageUrl){
 async function init(){
 const g=v.getContext('webgl2',{antialias:true})
 if(!g)throw Error('Для 3D включите аппаратное ускорение в браузере и перезапустите браузер.')
-const bytes=await loadModel(new URL(location.href)),header=new DataView(bytes.buffer)
+const editor=window.parent!==window && location.search==='?editor'
+const [bytes,initialLayout]=await Promise.all([loadModel(new URL(location.href)),editor?Room.initial:StorageAPI.published()])
+const header=new DataView(bytes.buffer)
 if(bytes.length<28||header.getUint32(0,true)!==0x46546c67||header.getUint32(8,true)!==bytes.length)throw Error("Некорректный файл 3D-модели.")
 const len=new DataView(bytes.buffer).getUint32(12,true),j=JSON.parse(new TextDecoder().decode(bytes.subarray(20,20+len))),start=28+len
 function buf(i){const a=j.bufferViews[i];return bytes.subarray(start+(a.byteOffset||0),start+(a.byteOffset||0)+a.byteLength)}
@@ -20,11 +22,16 @@ const program=g.createProgram()
 function shader(type,src){const s=g.createShader(type);g.shaderSource(s,'#version 300 es\n'+src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));g.attachShader(program,s)}
 shader(g.VERTEX_SHADER,`layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec2 uv;
 uniform vec3 pos,eye,dir,rightV,upV;uniform vec4 q;uniform vec2 lens;uniform bool planView;
-out vec3 worldPos;out vec3 normal;out vec2 st;
+out vec3 materialPos;out vec3 worldPos;out vec3 normal;out vec2 st;
 vec3 rot(vec3 a){return a+2.*cross(q.xyz,cross(q.xyz,a)+q.w*a);}
-void main(){vec3 x=rot(p)+pos-eye;worldPos=x+eye;float z=dot(x,dir);vec2 xy=vec2(dot(x,rightV),dot(x,upV))*lens;gl_Position=planView?vec4(xy,z*.04-1.,1.):vec4(xy,z*1.0006-.060018,z);normal=rot(n);st=uv;}`)
-shader(g.FRAGMENT_SHADER,`precision highp float;in vec3 worldPos;uniform highp sampler3D volume;uniform bool planView;in vec3 normal;in vec2 st;uniform vec4 tint;uniform sampler2D tex;uniform bool textured;uniform bool blanket;out vec4 col;
-void main(){vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normalize(vec3(-.6,.7,.42))));vec3 c=textured?texture(tex,st).rgb:pow(tint.rgb,vec3(.4545));
+void main(){vec3 x=rot(p)+pos-eye;worldPos=x+eye;materialPos=p;float z=dot(x,dir);vec2 xy=vec2(dot(x,rightV),dot(x,upV))*lens;gl_Position=planView?vec4(xy,z*.04-1.,1.):vec4(xy,z*1.0006-.060018,z);normal=rot(n);st=uv;}`)
+shader(g.FRAGMENT_SHADER,`precision highp float;in vec3 materialPos;in vec3 worldPos;uniform highp sampler3D volume;uniform bool planView;in vec3 normal;in vec2 st;uniform vec4 tint;uniform sampler2D tex;uniform bool textured;uniform bool blanket;uniform bool movable;
+uniform vec3 chairPos,deskPos,lampPos;
+uniform int highlight;
+uniform float pickId;out vec4 col;
+void main(){
+ if(pickId>=0.){col=vec4(pickId,0.,0.,1.);return;}
+ vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normalize(vec3(-.6,.7,.42))));vec3 c=textured?texture(tex,st).rgb:pow(tint.rgb,vec3(.4545));
  vec3 p=vec3(worldPos.x,-worldPos.z,worldPos.y);
  vec3 d=vec3(n.x,-n.z,n.y);
  vec3 extent=vec3(16.,16.,4.);
@@ -38,27 +45,30 @@ void main(){vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normal
  vec3 tone=vec3(.87,.87,.87)+vec3(.31,.38,.48)*daylight+vec3(.35,.29,.21)*bounce;
  vec3 rgb=c*sqrt(l)*shade*tone;
  // Скрываем мелкий узор, когда его период становится меньше двух пикселей.
- vec2 weave=(blanket?st:vec2(p.x,p.y+p.z))*524.;
+ vec3 fabric=movable?vec3(materialPos.x,-materialPos.z,materialPos.y):p;
+ vec2 weave=(blanket?st:vec2(fabric.x,fabric.y+fabric.z))*524.;
  // У произведения синуса и косинуса две диагональные частоты.
  vec2 weaveWidth=blanket?fwidth(vec2(weave.x+weave.y,weave.x-weave.y)):fwidth(weave);
  float weaveVisibility=1.-smoothstep(1.2,3.14,max(weaveWidth.x,weaveWidth.y));
- float grain=p.y*1348.+1.9*sin(p.y*151.+p.z);
+ float grain=fabric.y*1348.+1.9*sin(fabric.y*151.+fabric.z);
  float grainVisibility=1.-smoothstep(1.2,3.14,fwidth(grain));
  if(p.x>10.75&&p.x<14.24&&p.y>9.31&&p.y<12.51){
    if(p.z<.005){
      rgb=mix(rgb,vec3(dot(rgb,vec3(.33))),.61)*.93;
-     vec2 chairOffset=(p.xy-vec2(13.128,11.581))/.36;
+     vec2 chairOffset=(p.xy-chairPos.xy)/.36;
      rgb*=1.-.24*exp(-dot(chairOffset,chairOffset));
-     float underDesk=smoothstep(13.41,13.89,p.x)*smoothstep(10.24,10.58,p.y);
+     vec2 delta=p.xy-deskPos.xy;
+     vec2 desk=mat2(cos(deskPos.z),-sin(deskPos.z),sin(deskPos.z),cos(deskPos.z))*delta;
+     float underDesk=smoothstep(-.493,-.013,desk.x)*smoothstep(-1.17,-.83,desk.y);
      rgb*=1.-.25*underDesk;
    }
    if(p.y>12.49||p.y<9.327||p.x<10.766)rgb=mix(rgb,vec3(dot(rgb,vec3(.33))),.8)*vec3(.93,.95,.99);
-   float lamp=length(p-vec3(13.895,12.262,1.422));
+   float lamp=length(p-lampPos);
    rgb+=vec3(1.,.72,.29)*(.13+c)*.27*exp(-5.3*lamp);
    rgb+=vec3(.89,.76,.53)*.39*exp(-4.*length(ceilingRay));
-   if(blanket||(c.b>c.r*1.35&&p.y<10.36&&p.z<.53))
+   if(blanket||(c.b>c.r*1.35&&fabric.y<10.36&&fabric.z<.53))
      rgb*=.96+.057*weaveVisibility*sin(weave.x)*cos(weave.y);
-   if(p.x<11.38&&p.y>11.44&&c.r>c.b&&c.r>.65)
+   if(fabric.x<11.38&&fabric.y>11.44&&c.r>c.b&&c.r>.65)
      rgb*=.986+.018*grainVisibility*sin(grain);
  }
  // Граница отдельного тура. За порогом свет плавно гаснет.
@@ -68,9 +78,10 @@ void main(){vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normal
    vec3 backdrop=vec3(.18,.19,.205)+vec3(.23,.20,.16)*glow;
    rgb=mix(rgb,backdrop,depth);
  }
+ if(highlight>0)rgb=mix(rgb,highlight==1?vec3(.09,.83,.68):vec3(1.,.12,.08),.42);
  col=vec4(rgb,tint.a);}`)
 g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program));g.useProgram(program)
-const U=Object.fromEntries(['pos','eye','dir','rightV','upV','q','lens','planView','tint','textured','blanket'].map(k=>[k,g.getUniformLocation(program,k)]))
+const U=Object.fromEntries(['movable','chairPos','deskPos','lampPos','pickId','highlight','pos','eye','dir','rightV','upV','q','lens','planView','tint','textured','blanket'].map(k=>[k,g.getUniformLocation(program,k)]))
 const textures=new Array(j.textures.length)
 const solidTexture=g.createTexture()
 g.bindTexture(g.TEXTURE_2D,solidTexture)
@@ -116,19 +127,33 @@ for(const n of j.nodes){
  if(hi[0]<=lo[0])continue
  for(let k=lo[2];k<hi[2];k++)for(let r=lo[1];r<hi[1];r++){const at=65536*k+256*r;vox.fill(255,at+lo[0],at+hi[0])}
 }
-for(const [x,z,w,d] of blue.blocks){
- const lo=Math.round(16*(x-w)),hi=Math.round(16*(x+w))
- const [bottom,top]=w>1?[1,7]:d>.8?[12,13]:w<.35&&d<.4?[7,8]:[2,36]
- for(let k=bottom;k<top;k++)for(let r=Math.round(16*(-z-d));r<16*(-z+d);r++){
-   vox.fill(255,65536*k+256*r+lo,65536*k+256*r+hi)
+const volume=g.createTexture()
+const fixedVoxels=editor?vox.slice():null
+function updateShadows(layout){
+ if(fixedVoxels)vox.set(fixedVoxels)
+ for(const block of blue.blocks){
+   const {id,w,d}=block
+   const transform=Room.pose(layout,id)
+   const {x,z}=transform.point(block.x,block.z)
+   const bounds={x,z,w,d,a:transform.a}
+   const [bottom,top]={bed:[1,7],desk:[12,13],chair:[7,8],wardrobe:[2,36]}[id]
+   const radius=Math.hypot(w,d)
+   for(let i=Math.round((10.76+x-radius)*16);i<(10.76+x+radius)*16;i++){
+     for(let r=Math.round((12.5-z-radius)*16);r<(12.5-z+radius)*16;r++){
+       if(!Room.contains(bounds,(i+.5)/16-10.76,12.5-(r+.5)/16))continue
+       for(let k=bottom;k<top;k++)vox[65536*k+256*r+i]=255
+     }
+   }
  }
+ g.activeTexture(g.TEXTURE1)
+ g.bindTexture(g.TEXTURE_3D,volume)
+ g.texImage3D(g.TEXTURE_3D,0,g.R8,256,256,64,0,g.RED,g.UNSIGNED_BYTE,vox)
+ for(const mode of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T,g.TEXTURE_WRAP_R])g.texParameteri(g.TEXTURE_3D,mode,g.CLAMP_TO_EDGE)
+ g.texParameteri(g.TEXTURE_3D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
+ g.generateMipmap(g.TEXTURE_3D)
+ g.uniform1i(g.getUniformLocation(program,'volume'),1)
+ g.activeTexture(g.TEXTURE0)
 }
-g.activeTexture(g.TEXTURE1)
-g.bindTexture(g.TEXTURE_3D,g.createTexture())
-g.texImage3D(g.TEXTURE_3D,0,g.R8,256,256,64,0,g.RED,g.UNSIGNED_BYTE,vox)
-for(const mode of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T,g.TEXTURE_WRAP_R])g.texParameteri(g.TEXTURE_3D,mode,g.CLAMP_TO_EDGE)
-g.texParameteri(g.TEXTURE_3D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.generateMipmap(g.TEXTURE_3D)
-g.uniform1i(g.getUniformLocation(program,'volume'),1);g.activeTexture(g.TEXTURE0)
 function bind(i,target){const a=j.accessors[i];g.bindBuffer(target,g.createBuffer());g.bufferData(target,buf(a.bufferView),g.STATIC_DRAW);return a}
 const usedMeshes=new Set(j.nodes.map(node=>node.mesh).filter(mesh=>mesh!=null))
 const meshes=j.meshes.map((m,index)=>usedMeshes.has(index)?m.primitives.map(p=>{
@@ -163,10 +188,28 @@ const obstacles = j.nodes.flatMap(node => {
  if(y + min[1] > 1.77 || y + max[1] <= .13) return []
  return [{x,z,min,max,rotation:angle(node)}]
 })
-for(const [x,z,w,d] of blue.blocks){
- obstacles.push({x,z,min:[-w,0,-d],max:[w,2,d],rotation:0})
-
+const fixedCount=obstacles.length
+function arrange(layout){
+ const transforms={}
+ for(const id of Room.ids)transforms[id]=Room.pose(layout,id)
+ for(const {n} of objects){
+   if(!n.furniture)continue
+   const {translation,rotation}=transforms[n.furniture]
+   n.translation=translation
+   n.rotation=rotation
+ }
+ obstacles.length=fixedCount
+ for(const {x,z,w,d,a} of Room.boxes(layout)){
+   obstacles.push({x:x+10.76,z:z-12.5,min:[-w,0,-d],max:[w,2,d],rotation:a})
+ }
+ const lamp=transforms.desk.point(3.135,.238)
+ const desk=transforms.desk.point(3.143,1.09)
+ g.uniform3f(U.lampPos,10.76+lamp.x,12.5-lamp.z,1.422)
+ g.uniform3f(U.deskPos,10.76+desk.x,12.5-desk.z,transforms.desk.a)
+ g.uniform3f(U.chairPos,10.76+layout.chair.x,12.5-layout.chair.z,0)
+ updateShadows(layout)
 }
+arrange(initialLayout)
 const doors = doorLeaves.map(node => {
  const [x,y,z] = node.translation
  const {min,max} = bounds(node)
@@ -237,6 +280,11 @@ function clearSpawn(position) {
    if(canWalk(xx,zz))return [xx,y,zz]
   }
  }
+ for(let xx=planBounds.left+.2;xx<planBounds.right;xx+=.12){
+   for(let zz=planBounds.front+.2;zz<planBounds.back;zz+=.12){
+     if(canWalk(xx,zz))return [xx,y,zz]
+   }
+ }
  return position
 }
 function facingDoor() {
@@ -275,16 +323,21 @@ function toggleDoor(){
 }
 
 const {sin,cos}=Math
-function draw(){
+let selection=null,invalid=false
+function draw(picking=false){
  updateDoorButton()
  $('aim').hidden=!(inside&&active);dirty=false;const ar=v.width/v.height,f=inside?1.32:1/planHalfHeight(),d=[sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)]
  g.viewport(0,0,v.width,v.height);g.clearColor(...(inside?[.18,.19,.205,1]:[.91,.91,.884,1]));g.depthMask(true);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.enable(g.DEPTH_TEST);g.disable(g.BLEND)
  g.uniform3fv(U.eye,center.map((x,i)=>x-dist*d[i]));g.uniform3fv(U.dir,d);g.uniform3fv(U.rightV,[cos(yaw),0,sin(yaw)]);g.uniform3fv(U.upV,[-sin(yaw)*sin(pitch),cos(pitch),cos(yaw)*sin(pitch)]);g.uniform2f(U.lens,f/ar,f);g.uniform1i(U.planView,!inside)
  let transparent=false
  for(const {n,vao,a,tint,tex,textureIndex,glass} of objects){
+ if(editor&&inside&&/^(Стена\.054|Плинтус\.059|У тахты)$/.test(n.name))continue
  if(!roof.checked&&(n.extras?.ceiling||n.extras?.overhead))continue
- if(glass&&!transparent){transparent=true;g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false)}
+ if(!picking&&glass&&!transparent){transparent=true;g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false)}
  const texture=tex||textures[textureIndex]
+ g.uniform1i(U.movable,n.furniture?1:0)
+ g.uniform1f(U.pickId,picking?(Room.ids.indexOf(n.furniture)+1)/5:-1)
+ g.uniform1i(U.highlight,selection&&selection===n.furniture?(invalid?2:1):0)
  g.uniform1i(U.blanket,n.extras?.blanket?1:0)
  g.uniform4fv(U.q,n.rotation||[0,0,0,1]);g.uniform3fv(U.pos,n.translation||[0,0,0]);g.uniform4fv(U.tint,tint);g.uniform1i(U.textured,texture?1:0);g.bindTexture(g.TEXTURE_2D,texture||solidTexture);g.bindVertexArray(vao);g.drawElements(g.TRIANGLES,a.count,a.componentType,a.byteOffset||0)
  }
@@ -386,6 +439,7 @@ function useTouch(){
 }
 syncMobile()
 v.addEventListener('touchstart',useTouch,{passive:true})
+startTour.addEventListener('touchstart',useTouch,{passive:true})
 function pause(){stopMoving();
  active=false;marker.hidden=true;menu.hidden=false;msg.hidden=true;syncMobile()
  if(document.pointerLockElement===v)document.exitPointerLock()
@@ -522,6 +576,42 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{pressed.delete(e.code)},true)
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)pause()})
 
+if(editor){
+ document.body.classList.add('editor')
+ window.onresize=()=>{resize();setView(inside)}
+ function setView(perspective){
+   inside=perspective
+   center=[12.495,0,-10.91]
+   yaw=0
+   pitch=inside?-1.03:-Math.PI/2
+   dist=inside?1.7+Math.max(2.4,2.7*v.height/v.width):22
+   roof.checked=false
+   refresh()
+ }
+ window.roomEditor={
+   setView,
+   render(layout,id,error){
+     selection=id
+     invalid=!!error
+     arrange(layout)
+     refresh()
+   },
+   pick(x,y){
+     draw(true)
+     const pixel=new Uint8Array(4)
+     g.readPixels(Math.floor(x*v.width),Math.floor((1-y)*v.height),1,1,g.RGBA,g.UNSIGNED_BYTE,pixel)
+     refresh()
+     return Room.ids[Math.round(pixel[0]/51)-1]
+   },
+   floor(x,y){
+     const u=(2*x-1)*v.width/v.height,t=2*y-1
+     const scale=inside?dist/(1.32+t*cos(pitch)/-sin(pitch)):planHalfHeight()
+     return {x:1.735+u*scale,z:1.59+t*scale/-sin(pitch)}
+   }
+ }
+ setView(false)
+ window.parent.postMessage('room-ready',location.origin)
+}
 const textureQueue=[...new Set(objects.map(object=>object.textureIndex).filter(index=>index!=null))]
 async function loadTextures(){
  let index
