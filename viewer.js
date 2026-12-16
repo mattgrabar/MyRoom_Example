@@ -31,7 +31,11 @@ void main(){vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normal
  float nearBlock=textureLod(volume,(p+.109*d)/extent,1.3).r;
  float farBlock=textureLod(volume,(p+.27*d)/extent,2.7).r;
  float shade=clamp(1.-.49*nearBlock-.43*farBlock,.56,1.);
- vec3 tone=mix(vec3(1.,.992,.965),vec3(.923,.964,1.03),1.-smoothstep(5.25,5.6,p.x));
+ vec3 windowRay=vec3(12.50,12.58,1.58)-p;
+ vec3 ceilingRay=vec3(12.495,10.91,2.942)-p;
+ float daylight=(.42+.58*max(0.,dot(d,normalize(windowRay))))/(1.+.45*dot(windowRay,windowRay));
+ float bounce=(.3+.7*max(0.,dot(d,normalize(ceilingRay))))/(1.+.6*dot(ceilingRay,ceilingRay));
+ vec3 tone=vec3(.87,.87,.87)+vec3(.31,.38,.48)*daylight+vec3(.35,.29,.21)*bounce;
  vec3 rgb=c*sqrt(l)*shade*tone;
  // Скрываем мелкий узор, когда его период становится меньше двух пикселей.
  vec2 weave=vec2(p.x,p.y+p.z)*524.;
@@ -40,11 +44,17 @@ void main(){vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normal
  float grain=p.y*1348.+1.9*sin(p.y*151.+p.z);
  float grainVisibility=1.-smoothstep(1.2,3.14,fwidth(grain));
  if(p.x>10.75&&p.x<14.24&&p.y>9.31&&p.y<12.51){
-   if(p.z<.005)rgb=mix(rgb,vec3(dot(rgb,vec3(.33))),.61)*.93;
+   if(p.z<.005){
+     rgb=mix(rgb,vec3(dot(rgb,vec3(.33))),.61)*.93;
+     vec2 chairOffset=(p.xy-vec2(13.128,11.581))/.36;
+     rgb*=1.-.24*exp(-dot(chairOffset,chairOffset));
+     float underDesk=smoothstep(13.41,13.89,p.x)*smoothstep(10.24,10.58,p.y);
+     rgb*=1.-.25*underDesk;
+   }
    if(p.y>12.49||p.y<9.327||p.x<10.766)rgb=mix(rgb,vec3(dot(rgb,vec3(.33))),.8)*vec3(.93,.95,.99);
    float lamp=length(p-vec3(13.895,12.262,1.422));
    rgb+=vec3(1.,.72,.29)*(.13+c)*.27*exp(-5.3*lamp);
-   rgb+=vec3(.89,.76,.53)*.39*exp(-4.*length(p-vec3(12.64,10.91,2.94)));
+   rgb+=vec3(.89,.76,.53)*.39*exp(-4.*length(ceilingRay));
    if(c.b>c.r*1.35&&p.y<10.36&&p.z<.53)
      rgb*=.96+.057*weaveVisibility*sin(weave.x)*cos(weave.y);
    if(p.x<11.38&&p.y>11.44&&c.r>c.b&&c.r>.65)
@@ -89,7 +99,10 @@ for(const n of j.nodes){
  if(Math.min(...half)<.014||Math.abs(x)+Math.abs(z)>.17||Math.abs(4*w*y*(1-2*y*y))>.4)continue
  const X=Math.abs(1-2*y*y),Z=Math.abs(2*w*y)
  const rad=[X*half[0]+Z*half[2],X*half[2]+Z*half[0],half[1]]
- const center=[p[0],-p[2],p[1]]
+ // После обрезки стены её локальное начало может лежать вне комнаты.
+ const [cx,cy,cz]=a.max.map((value,i)=>(value+a.min[i])*.5)
+ const center=[p[0]+(1-2*y*y)*cx+2*w*y*cz,
+               -p[2]-(1-2*y*y)*cz+2*w*y*cx,p[1]+cy]
  const lo=center.map((v,i)=>Math.max(0,Math.round((v-rad[i])*16)))
  const hi=center.map((v,i)=>Math.min(i===2?64:256,Math.round((v+rad[i])*16)))
  if(hi[0]<=lo[0])continue
