@@ -33,6 +33,12 @@ void main(){vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normal
  float shade=clamp(1.-.49*nearBlock-.43*farBlock,.56,1.);
  vec3 tone=mix(vec3(1.,.992,.965),vec3(.923,.964,1.03),1.-smoothstep(5.25,5.6,p.x));
  vec3 rgb=c*sqrt(l)*shade*tone;
+ // Скрываем мелкий узор, когда его период становится меньше двух пикселей.
+ vec2 weave=vec2(p.x,p.y+p.z)*524.;
+ vec2 weaveWidth=fwidth(weave);
+ float weaveVisibility=1.-smoothstep(1.2,3.14,max(weaveWidth.x,weaveWidth.y));
+ float grain=p.y*1348.+1.9*sin(p.y*151.+p.z);
+ float grainVisibility=1.-smoothstep(1.2,3.14,fwidth(grain));
  if(p.x>10.75&&p.x<14.24&&p.y>9.31&&p.y<12.51){
    if(p.z<.005)rgb=mix(rgb,vec3(dot(rgb,vec3(.33))),.61)*.93;
    if(p.y>12.49||p.y<9.327||p.x<10.766)rgb=mix(rgb,vec3(dot(rgb,vec3(.33))),.8)*vec3(.93,.95,.99);
@@ -40,9 +46,9 @@ void main(){vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normal
    rgb+=vec3(1.,.72,.29)*(.13+c)*.27*exp(-5.3*lamp);
    rgb+=vec3(.89,.76,.53)*.39*exp(-4.*length(p-vec3(12.64,10.91,2.94)));
    if(c.b>c.r*1.35&&p.y<10.36&&p.z<.53)
-     rgb*=.96+.057*sin(524.*p.x)*cos(524.*(p.y+p.z));
+     rgb*=.96+.057*weaveVisibility*sin(weave.x)*cos(weave.y);
    if(p.x<11.38&&p.y>11.44&&c.r>c.b&&c.r>.65)
-     rgb*=.986+.018*sin(p.y*1348.+1.9*sin(p.y*151.+p.z));
+     rgb*=.986+.018*grainVisibility*sin(grain);
  }
  col=vec4(rgb,tint.a);}`)
 g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program));g.useProgram(program)
