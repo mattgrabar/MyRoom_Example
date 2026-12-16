@@ -1,2 +1,5 @@
-// Публичные параметры подставляются при публикации Pages.
-window.roomConfig = {url:'', key:''}
+// Публичные параметры проекта Supabase для комнаты.
+window.roomConfig = {
+  "url": "https://exsdithkbzeojqfwkoaf.supabase.co",
+  "key": "sb_publishable_8t-q-jGdUgjlCWMsAPkMzw_SujETDhg"
+}
