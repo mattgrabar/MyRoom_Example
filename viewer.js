@@ -136,7 +136,7 @@ function rotatePoint(x,z,rotation) {
          z * Math.cos(rotation) - x * Math.sin(rotation)]
 }
 const obstacles = j.nodes.flatMap(node => {
- if(node.mesh == null || !(/^(Стена|Коробка|Стеклопакет|Опора • оценка)(?:\.\d+)?$/.test(node.name) || furniture.test(node.name))) return []
+ if(node.mesh == null || !(/^(Стена|Коробка|Подоконник|Стеклопакет|Опора • оценка)(?:\.\d+)?$/.test(node.name) || furniture.test(node.name))) return []
  const {min,max} = bounds(node)
  const [x,y,z] = node.translation || [0,0,0]
  if(y + min[1] > 1.77 || y + max[1] <= .13) return []

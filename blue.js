@@ -365,6 +365,16 @@ function blueRoom(){
  grid('@world',48,24,(u,v)=>[2.657+.153*sin(T*u)*sin(PI*v),2.437-.153*cos(PI*v),.299+.153*cos(T*u)*sin(PI*v)])
 
  group('Окно',0,0,3.47,PI/2)
+ // Сплошная отделка над и под проёмом закрывает швы секций стены.
+ const plaster='ddd4c6'
+ function wallFace(left,right,bottom,top){
+   grid(plaster,1,1,(u,v)=>[left+(right-left)*u,bottom+(top-bottom)*v,.003])
+ }
+ wallFace(0,3.47,2.38,3.19)
+ wallFace(0,3.47,0,.79)
+ wallFace(0,.84,.79,2.38)
+ wallFace(2.64,3.47,.79,2.38)
+ box('f5f4ee',1.74,.0425,.007,1.8,.085,.014)
  for(let x of [1.32,2.22]){
    box('37373a',x,1.585,-.087,.828,1.494,.012)
    for(let j=0;j<10;j++)box('77767a',x,.89+j*.15,-.078,.828,.101,.008)
