@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Расстановка · Голубая детская</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 <script defer src="../config.js?v=2"></script>
 <script defer src="../layout.js?v=1"></script>
-<script defer src="../storage.js?v=1"></script>
-<script defer src="editor.js"></script>
+<script defer src="../storage.js?v=2"></script>
+<script defer src="editor.js?v=2"></script>
 </head>
 <body>
 <header><a href="../">← К туру</a><strong>Голубая детская</strong><button id="exit" hidden>Выйти</button></header>
@@ -40,6 +40,13 @@
 <label class="snap"><input type="checkbox" id="snap" checked> Шаг 5 см при перетаскивании</label>
 <div id="actions"><button id="save">Сохранить черновик</button><button class="primary" id="publish">Опубликовать</button>
 <button id="rollback">Вернуть предыдущую публикацию</button></div>
+<details id="publication-history">
+<summary>История публикаций</summary>
+<p class="history-note">Восстановление станет новой публикацией. Сохранённый черновик не изменится.</p>
+<p id="versions-status" class="history-note" role="status"></p>
+<ol id="versions"></ol>
+<button id="versions-more" type="button" hidden>Показать ещё</button>
+</details>
 </aside>
 </main>
 </body></html>

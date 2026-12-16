@@ -8,6 +8,78 @@ const past=[],future=[]
 const fields=['x','z','angle']
 const copy=structuredClone
 const round=n=>Math.round(n*1000)/1000
+const versionDates=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'short'})
+let versions=[],beforeVersion=null,historyLoading=false,historyError='',historyLoaded=false,historyRequest=0,historyFailedReset=false
+function versionLabel(entry){
+  if(entry.kind==='initial')return 'Исходная расстановка'
+  if(entry.kind==='imported_previous')return 'Предыдущая сохранённая'
+  if(entry.kind==='imported_current')return 'Версия до обновления'
+  return 'Версия '+entry.id
+}
+function drawVersions(dirty){
+  const list=$('versions')
+  const active=server.active_publication_id
+  $('versions-more').hidden=!beforeVersion&&!historyError
+  $('versions-more').disabled=historyLoading||busy
+  $('versions-more').textContent=historyError?'Повторить':'Показать ещё'
+  $('versions-status').textContent=historyLoading?'Загрузка истории…':historyError||
+    (dirty?'Сохраните изменения в черновик, прежде чем восстанавливать версию.':
+      historyLoaded&&!versions.length?'Публикаций пока нет.':'')
+  list.replaceChildren(...versions.map(entry=>{
+    const item=document.createElement('li'), info=document.createElement('div')
+    const title=document.createElement('strong'), detail=document.createElement('small')
+    title.textContent=versionLabel(entry)
+    const parts=[]
+    if(entry.published_at)parts.push(versionDates.format(new Date(entry.published_at)))
+    if(entry.restored_from)parts.push('из версии '+entry.restored_from)
+    if(entry.id===active){
+      parts.push('Сейчас на сайте')
+      item.classList.add('active-version')
+    }
+    detail.textContent=parts.join(' · ')
+    info.append(title)
+    if(parts.length)info.append(detail)
+    item.append(info)
+    if(entry.id!==active){
+      const button=document.createElement('button')
+      button.type='button'
+      button.textContent='Восстановить'
+      button.setAttribute('aria-label','Восстановить: '+versionLabel(entry))
+      button.disabled=busy||dirty
+      button.onclick=()=>submit('restore',entry)
+      item.append(button)
+    }
+    return item
+  }))
+}
+async function loadVersions(reset=false){
+  if(!reset&&(historyLoading||!beforeVersion&&!historyError))return
+  const serial=++historyRequest
+  historyLoading=true
+  historyError=''
+  render()
+  try{
+    const page=await StorageAPI.versions(token,reset?null:beforeVersion)
+    if(serial!==historyRequest)return
+    versions=reset?page.entries:[...versions,...page.entries]
+    beforeVersion=page.next_before
+    historyLoaded=true
+  }catch(error){
+    if(serial!==historyRequest)return
+    historyFailedReset=reset
+    historyError=error.message
+  }finally{
+    if(serial===historyRequest){
+      historyLoading=false
+      render()
+    }
+  }
+}
+$('publication-history').addEventListener('toggle',()=>{
+  if($('publication-history').open&&!historyLoaded&&!historyLoading)void loadVersions(true)
+})
+$('versions-more').onclick=()=>loadVersions(!historyLoaded||Boolean(historyError&&historyFailedReset))
+
 
 function render(message=''){
   const problem=Room.error(layout)
@@ -23,6 +95,7 @@ function render(message=''){
   $('rollback').disabled=busy||!server.can_undo||dirty
   $('undo').disabled=busy||!past.length
   $('redo').disabled=busy||!future.length
+  drawVersions(dirty)
   $('workspace').inert=busy
   scene?.render(layout,selected,problem)
 }
@@ -120,20 +193,27 @@ window.addEventListener('message',e=>{
   view(perspective)
   render()
 })
-async function submit(action){
-  if(busy||drag||Room.error(layout)&&action!=='rollback')return
+async function submit(action,target){
+  if(busy||drag||Room.error(layout)&&!['rollback','restore'].includes(action))return
+  if(action==='restore'&&(!target||!confirm('Восстановить выбранную расстановку для всех посетителей? Сохранённый черновик останется.')))return
   if(action==='rollback'&&!confirm('Вернуть предыдущую расстановку для всех посетителей?'))return
   busy=true
   render('Отправка…')
-  let message
+  let message,refreshHistory=false
   try{
-    server=await StorageAPI.edit(token,action,server.version,action==='save'?layout:null)
+    const payload=action==='save'?layout:action==='restore'?{id:target.id}:null
+    server=await StorageAPI.edit(token,action,server.version,payload)
+    refreshHistory=action!=='save'
     layout=copy(server.draft??server.published??Room.initial)
     if(action!=='save')past.length=future.length=0
-    message={save:'Черновик сохранён',publish:'Расстановка опубликована',rollback:'Публикация отменена'}[action]
-    if(action==='rollback'&&server.draft)message+=' · открыт черновик'
+    message={save:'Черновик сохранён',publish:'Расстановка опубликована',rollback:'Публикация отменена',restore:'Выбранная расстановка опубликована'}[action]
+    if(['restore','rollback'].includes(action)&&server.draft)message+=' · открыт черновик'
   }catch(error){message=error.message}
   finally{busy=false;render(message)}
+  if(refreshHistory){
+    if($('publication-history').open)void loadVersions(true)
+    else historyLoaded=false
+  }
 }
 for(const action of ['save','publish','rollback'])$(action).onclick=()=>submit(action)
 $('exit').onclick=async()=>{

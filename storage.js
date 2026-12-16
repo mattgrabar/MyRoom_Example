@@ -29,5 +29,8 @@ const StorageAPI = (() => {
   function edit(token,action='read',revision=null,layout=null){
     return request('/rest/v1/rpc/room_edit',{action,revision,layout},token)
   }
-  return {ready,published,login,edit,logout:token=>request('/auth/v1/logout?scope=local',{},token)}
+  function versions(token,before=null){
+    return request('/rest/v1/rpc/room_versions',{before_id:before},token)
+  }
+  return {ready,published,login,edit,versions,logout:token=>request('/auth/v1/logout?scope=local',{},token)}
 })()
