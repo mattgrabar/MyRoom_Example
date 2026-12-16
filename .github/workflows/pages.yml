@@ -20,9 +20,23 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       - name: Prepare room tour
+        env:
+          ROOM_URL: ${{ vars.SUPABASE_URL }}
+          ROOM_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           mkdir public
-          cp .nojekyll index.html viewer.js blue.js tour.webmanifest Room.glb public/
+          cp .nojekyll index.html viewer.js blue.js tour.webmanifest Room.glb layout.js storage.js config.js public/
+          cp -r admin public/
+          node <<'JS'
+          const url=(process.env.ROOM_URL||'').replace(/\/$/,'')
+          const key=process.env.ROOM_KEY||''
+          if(url||key){
+            if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)||!key.startsWith('sb_publishable_')){
+              throw Error('Проверьте SUPABASE_URL и SUPABASE_PUBLISHABLE_KEY')
+            }
+            require('fs').writeFileSync('public/config.js','window.roomConfig = '+JSON.stringify({url,key}))
+          }
+          JS
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

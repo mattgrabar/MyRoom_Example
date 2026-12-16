@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Расстановка · Голубая детская</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="../config.js?v=1"></script>
+<script defer src="../layout.js?v=1"></script>
+<script defer src="../storage.js?v=1"></script>
+<script defer src="editor.js"></script>
+</head>
+<body>
+<header><a href="../">← К туру</a><strong>Голубая детская</strong><button id="exit" hidden>Выйти</button></header>
+<section id="login">
+<h1>Расстановка мебели</h1>
+<p id="info">Введите адрес администратора, чтобы получить одноразовую ссылку для входа.</p>
+<form id="signin" hidden><label>Электронная почта<input type="email" autocomplete="email" id="email" required></label>
+<button class="primary">Получить ссылку</button></form>
+<p id="notice" role="status"></p>
+</section>
+<main id="workspace" hidden>
+<section class="viewport">
+<nav><div><button id="plan" aria-pressed="true">Сверху</button><button id="perspective">Перспектива</button></div>
+<div><button id="undo" aria-label="Отменить">↶</button><button id="redo" aria-label="Повторить">↷</button></div></nav>
+<div class="scene"><iframe id="room" title="Расстановка мебели" tabindex="-1"></iframe><div id="drag"></div></div>
+<p id="status" role="status"></p>
+</section>
+<aside>
+<h2>Мебель</h2><div id="items"></div>
+<h2 id="selected"></h2>
+<div class="fields">
+<label>X, см<input type="number" step="0.1" id="x" inputmode="decimal"></label>
+<label>Z, см<input type="number" step="0.1" id="z" inputmode="decimal"></label>
+<label>Угол, °<input type="number" step="1" id="angle"></label>
+</div>
+<small>От верхнего левого угла плана. X вправо, Z вниз.</small>
+<div class="row"><button id="left">−90°</button><button id="right">+90°</button><button id="reset">Сбросить</button></div>
+<label class="snap"><input type="checkbox" id="snap" checked> Шаг 5 см при перетаскивании</label>
+<div id="actions"><button id="save">Сохранить черновик</button><button class="primary" id="publish">Опубликовать</button>
+<button id="rollback">Вернуть предыдущую публикацию</button></div>
+</aside>
+</main>
+</body></html>
