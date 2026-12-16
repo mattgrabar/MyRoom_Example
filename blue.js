@@ -259,7 +259,7 @@ function blueRoom(){
  }
  group('Тахта')
  block(2.664,1.119,.98,2.195)
- box(F,2.66,.081,1.113,.848,.092,1.875,.016)
+ box(F,2.66,.0635,1.113,.848,.127,1.875,.016)
  box(N,2.658,.246,1.105,.919,.302,1.883,.055)
  // Снижение спинки к изножью
  grid(N,36,32,(u,v)=>{
@@ -269,20 +269,43 @@ function blueRoom(){
  for(let [z,h] of [[.135,.811],[2.09,.427]]){
    box(N,2.664,h/2+.026,z,.982,h-.052,.236,.11)
    for(let x of [2.567,2.756]){
-     grid('dfd9cf',1,24,(u,v)=>[x+(u-.5)*.117,h-.11+.11*sin(PI*v),z+.008*Math.sign(cos(PI*v))+.111*cos(PI*v)])
-     for(let s of sides)box('dfd9cf',x,(h-.057)/2,z+s*.119,.117,h-.16,.003)
+     // Полоса повторяет оба скругления подлокотника и его плоскую середину.
+     const band=[]
+     for(const side of sides){
+       for(let i=0;i<=12;i++){
+         const angle=PI*i/24
+         band.push([.162-.112*cos(angle),side*(.008+.112*sin(angle))])
+       }
+       for(let i=0;i<=12;i++){
+         const angle=PI*i/24
+         band.push([h-.11+.112*sin(angle),side*(.008+.112*cos(angle))])
+       }
+       if(side===-1)band.reverse()
+     }
+     band.push(band[0])
+     grid('dfd9cf',1,band.length-1,(u,v)=>{
+       const [height,depth]=band[Math.round(v*(band.length-1))]
+       return [x+(u-.5)*.117,height,z+depth]
+     })
    }
  }
  box('343e56',2.605,.415,1.111,.902,.116,1.778,.063)
  grid('424b64',64,102,(u,v)=>{
-   v=1-v;let a=Math.min(1,u/.16)*PI/2
-   return [2.137+.075*(1-cos(a))+.84*Math.max(0,u-.16)/.84+.007*sin(48*v)*(1-u),
-     .295+.206*sin(a)+.008*sin(v*28+u*5)+.004*sin(76*v-12*u)+.005*cos(u*34+v*15),.246+1.73*v]
+   v=1-v
+   // Отвесный край идёт снаружи матраса, затем плавно огибает верх.
+   const angle=Math.min(1,Math.max(0,(u-.09)/.1))*PI/2
+   const x=2.132+.086*(1-cos(angle))+.834*Math.max(0,u-.19)/.81
+   const y=.295+.12*Math.min(1,u/.09)+.086*sin(angle)
+   const folds=.008*sin(v*28+u*5)+.004*sin(76*v-12*u)+.005*cos(u*34+v*15)
+   return [x+.006*sin(48*v)*(1-u),y+folds,.246+1.73*v]
  })
  group('Розовая подушка',2.87,.646,.414,-.69)
  box('cd4872',0,0,0,.293,.311,.107,.051,0,-.24)
  for(let s of sides)for(let k of sides)ball('df6085',s*.122,k*.132,-k*.028,.069,.061,.061)
- label('pink',0,0,.076,.193,.162)
+ grid('@pink',1,1,(u,v)=>{
+   const y=(v-.5)*.162
+   return [(u-.5)*.193,y*cos(.24)+.055*sin(.24),.055*cos(.24)-y*sin(.24)]
+ })
  group('Шкаф',3.18,0,3.47,PI)
  block(2.622,.303,1.021,.579);block(1.862,.207,.492,.404)
  for(let x of [1.667,2.042,2.176,3.073])for(let z of [.061,x<2.1?.363:.517])cyl(M,x,.052,z,.026,.097)
