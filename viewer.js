@@ -331,17 +331,19 @@ function change(){
  if(c){const [x,y,z,w]=c.rotation;center=clearSpawn(c.translation.slice());yaw=Math.atan2(-2*(x*z+w*y),1-2*(x*x+y*y));pitch=Math.asin(2*(w*x-y*z));dist=0}
  else{center=[(planBounds.left+planBounds.right)/2,0,(planBounds.front+planBounds.back)/2];yaw=0;pitch=-Math.PI/2;dist=22;planZoom=1}
  marker.hidden=true
- msg.textContent=inside?'Нажмите «Продолжить», чтобы войти':'Выберите свободное место на полу · Esc — меню'
+ if(!inside)msg.textContent='Выберите свободное место на полу · Esc — меню'
  refresh()
 }
 function resize(){v.width=innerWidth*Math.min(devicePixelRatio,1.5);v.height=innerHeight*Math.min(devicePixelRatio,1.5);refresh()}
 window.onresize=resize;resize();rooms.onchange=()=>{change();rooms.blur()};roof.onchange=refresh;$('home').onclick=()=>{rooms.selectedIndex=0;change();play()};rooms.selectedIndex=1;change()
 
-const menu=$('menu'),touchMenu=$('touchMenu')
+const menu=$('menu'),touchMenu=$('touchMenu'),startTour=$('start-tour')
 let active=false
 let touch=matchMedia('(any-pointer: coarse)').matches||navigator.userAgentData?.mobile===true||
  (navigator.maxTouchPoints>0&&(matchMedia('(hover: none)').matches||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)))
 function syncMobile(){
+ startTour.hidden=!inside||active||!menu.hidden
+ msg.hidden=!startTour.hidden||!menu.hidden
  const visible=touch&&menu.hidden
  mobileControls.hidden=!visible
  touchMenu.hidden=!visible
@@ -363,7 +365,7 @@ function pause(){stopMoving();
 function play(){stopMoving();menu.hidden=true;msg.hidden=false;
  if(!inside){active=false;syncMobile();msg.textContent='Выберите свободное место на полу';refresh();return}
  v.focus({preventScroll:true});
- active=true;syncMobile()
+ active=true;syncMobile();refresh()
  msg.textContent=touch?'Слева движение · справа обзор':'Esc — меню · WASD — движение'
  if(!touch && document.pointerLockElement!==v){
   try{v.requestPointerLock?.()?.catch(()=>{})}catch{}
@@ -373,6 +375,7 @@ document.addEventListener('pointerlockchange',()=>{
  if(document.pointerLockElement===v){if(!active)document.exitPointerLock()}
  else if(active)pause()
 })
+startTour.onclick=play
 $('resume').onclick=play
 touchMenu.onclick=pause
 const fullscreen=$('fullscreen')
@@ -430,6 +433,11 @@ function look(dx,dy){
  refresh()
 }
 v.onpointerdown=e=>{
+ if(e.pointerType==='mouse'&&touch&&menu.hidden&&inside){
+  touch=false
+  syncMobile()
+  if(active)play()
+ }
  if(e.pointerType!=='touch')return
  useTouch()
  if(!menu.hidden||!inside||lookPointer!==null)return
@@ -456,7 +464,7 @@ v.onpointermove=e=>{
  lookPointer.y=e.clientY
 }
 document.addEventListener('mousemove',e=>{
- if(active&&!touch)look(e.movementX,e.movementY)
+ if(active&&!e.sourceCapabilities?.firesTouchEvents&&lookPointer===null)look(e.movementX,e.movementY)
 })
 window.addEventListener('blur',()=>{if(active)pause()})
 
@@ -476,7 +484,8 @@ v.onwheel=e=>{if(!menu.hidden)return;e.preventDefault();if(inside)move(-Math.sig
 window.addEventListener('keydown',e=>{
  if(e.code==='Escape'){if(menu.hidden&&!e.repeat)pause();return}
  if(active && menu.hidden && !e.repeat && e.code==='KeyE'){toggleDoor();return}
- if(!active||!menu.hidden||!motion.has(e.code)||e.ctrlKey||e.altKey||e.metaKey)return
+ if(!inside||!menu.hidden||!motion.has(e.code)||e.ctrlKey||e.altKey||e.metaKey)return
+ if(!active)play()
  e.preventDefault()
  if(e.repeat||pressed.has(e.code))return
  if(!moving())lastTime=performance.now()
