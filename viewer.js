@@ -23,7 +23,7 @@ uniform vec3 pos,eye,dir,rightV,upV;uniform vec4 q;uniform vec2 lens;uniform boo
 out vec3 worldPos;out vec3 normal;out vec2 st;
 vec3 rot(vec3 a){return a+2.*cross(q.xyz,cross(q.xyz,a)+q.w*a);}
 void main(){vec3 x=rot(p)+pos-eye;worldPos=x+eye;float z=dot(x,dir);vec2 xy=vec2(dot(x,rightV),dot(x,upV))*lens;gl_Position=planView?vec4(xy,z*.04-1.,1.):vec4(xy,z*1.0006-.060018,z);normal=rot(n);st=uv;}`)
-shader(g.FRAGMENT_SHADER,`precision highp float;in vec3 worldPos;uniform highp sampler3D volume;in vec3 normal;in vec2 st;uniform vec4 tint;uniform sampler2D tex;uniform bool textured;out vec4 col;
+shader(g.FRAGMENT_SHADER,`precision highp float;in vec3 worldPos;uniform highp sampler3D volume;uniform bool planView;in vec3 normal;in vec2 st;uniform vec4 tint;uniform sampler2D tex;uniform bool textured;out vec4 col;
 void main(){vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normalize(vec3(-.6,.7,.42))));vec3 c=textured?texture(tex,st).rgb:pow(tint.rgb,vec3(.4545));
  vec3 p=vec3(worldPos.x,-worldPos.z,worldPos.y);
  vec3 d=vec3(n.x,-n.z,n.y);
@@ -59,6 +59,13 @@ void main(){vec3 n=normalize(normal);float l=.64+.29*n.y+.32*max(0.,dot(n,normal
      rgb*=.96+.057*weaveVisibility*sin(weave.x)*cos(weave.y);
    if(p.x<11.38&&p.y>11.44&&c.r>c.b&&c.r>.65)
      rgb*=.986+.018*grainVisibility*sin(grain);
+ }
+ // Граница отдельного тура. За порогом свет плавно гаснет.
+ if(!planView&&p.x<10.76){
+   float depth=1.-smoothstep(9.68,10.76,p.x);
+   float glow=exp(-.85*length(vec2(p.y-10.2,p.z-1.6)));
+   vec3 backdrop=vec3(.18,.19,.205)+vec3(.23,.20,.16)*glow;
+   rgb=mix(rgb,backdrop,depth);
  }
  col=vec4(rgb,tint.a);}`)
 g.linkProgram(program);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program));g.useProgram(program)
@@ -255,7 +262,7 @@ function toggleDoor(){
  const turn=door.open?0:Math.sign(side||1)*Math.PI/2
  const [x,z]=rotatePoint(position[0]-hx,position[2]-hz,turn)
  const next={...door,x:hx+x,z:hz+z,rotation:rotation+turn}
- if(touches(center[0],center[2],next,.2))return
+ if(touches(center[0],center[2],next))return
  Object.assign(door,next,{open:!door.open})
  for(const {part,position,rotation} of door.parts){
   const [x,z]=rotatePoint(position[0]-hx,position[2]-hz,turn)
@@ -270,7 +277,7 @@ const {sin,cos}=Math
 function draw(){
  updateDoorButton()
  $('aim').hidden=!(inside&&active);dirty=false;const ar=v.width/v.height,f=inside?1.32:1/planHalfHeight(),d=[sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)]
- g.viewport(0,0,v.width,v.height);g.clearColor(.91,.91,.884,1);g.depthMask(true);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.enable(g.DEPTH_TEST);g.disable(g.BLEND)
+ g.viewport(0,0,v.width,v.height);g.clearColor(...(inside?[.18,.19,.205,1]:[.91,.91,.884,1]));g.depthMask(true);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.enable(g.DEPTH_TEST);g.disable(g.BLEND)
  g.uniform3fv(U.eye,center.map((x,i)=>x-dist*d[i]));g.uniform3fv(U.dir,d);g.uniform3fv(U.rightV,[cos(yaw),0,sin(yaw)]);g.uniform3fv(U.upV,[-sin(yaw)*sin(pitch),cos(pitch),cos(yaw)*sin(pitch)]);g.uniform2f(U.lens,f/ar,f);g.uniform1i(U.planView,!inside)
  let transparent=false
  for(const {n,vao,a,tint,tex,textureIndex,glass} of objects){
